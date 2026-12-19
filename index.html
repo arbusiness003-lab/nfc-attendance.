@@ -4,63 +4,209 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NFC Attendance</title>
+
   <style>
+    * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f3f5f8;
-      color: #172033;
-      display: flex;
-      justify-content: center;
-      align-items: center;
       min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #f1f4f8;
+      color: #172033;
     }
+
     .card {
       background: white;
-      padding: 28px;
-      border-radius: 20px;
-      width: 85%;
-      max-width: 360px;
+      width: 100%;
+      max-width: 400px;
+      padding: 32px 25px;
+      border-radius: 22px;
       text-align: center;
-      box-shadow: 0 8px 30px #0001;
+      box-shadow: 0 10px 40px #17203312;
     }
-    h1 { font-size: 25px; }
-    p { color: #657087; }
+
+    .tag {
+      display: inline-block;
+      padding: 7px 12px;
+      border-radius: 20px;
+      background: #fff3d9;
+      color: #946000;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    h1 {
+      font-size: 26px;
+      margin: 20px 0 8px;
+    }
+
+    .employee {
+      font-size: 18px;
+      font-weight: bold;
+      margin: 25px 0;
+    }
+
     button {
       width: 100%;
-      padding: 16px;
-      margin-top: 12px;
-      border: 0;
+      border: none;
+      padding: 17px;
+      margin: 8px 0;
       border-radius: 12px;
       font-size: 17px;
       font-weight: bold;
-      cursor: pointer;
       color: white;
+      cursor: pointer;
     }
-    .in { background: #16794b; }
-    .out { background: #2459c4; }
-    #message { margin-top: 18px; }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .checkin { background: #168451; }
+    .checkout { background: #2859c5; }
+
+    #message {
+      margin-top: 20px;
+      line-height: 1.5;
+      font-size: 14px;
+      color: #657087;
+      overflow-wrap: anywhere;
+    }
+
+    .footer {
+      margin-top: 25px;
+      color: #9aa3b2;
+      font-size: 12px;
+    }
   </style>
 </head>
+
 <body>
   <main class="card">
+
+    <span class="tag">TEST VERSION</span>
+
     <h1>NFC Attendance</h1>
-    <p>Employee check-in system</p>
-    <p id="employee">Employee</p>
-    <button class="in" onclick="choose('Check-in')">Check-in</button>
-    <button class="out" onclick="choose('Check-out')">Check-out</button>
-    <p id="message">Choose an action</p>
+
+    <p>Employee attendance system</p>
+
+    <div class="employee" id="employee">
+      Loading...
+    </div>
+
+    <button class="checkin" id="checkin" disabled>
+      Check-in
+    </button>
+
+    <button class="checkout" id="checkout" disabled>
+      Check-out
+    </button>
+
+    <p id="message">Connecting to database...</p>
+
+    <div class="footer">
+      NFC Attendance System
+    </div>
+
   </main>
 
-  <script>
-    const params = new URLSearchParams(location.search);
-    const employee = params.get('employee') || 'Test Employee';
-    document.getElementById('employee').textContent = employee;
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    function choose(action) {
-      document.getElementById('message').textContent =
-        action + ' selected. Database connection is not configured yet.';
+  <script>
+    const SUPABASE_URL =
+      "https://iwcrncsxravypdujrpld.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_vydOSWcGoWRXfQZhz95unw_E3G3RFTj";
+
+    const params = new URLSearchParams(window.location.search);
+
+    const token = params.get("token");
+    const employeeName =
+      params.get("employee") || "Test Employee";
+
+    const employeeElement = document.getElementById("employee");
+    const message = document.getElementById("message");
+    const checkinButton = document.getElementById("checkin");
+    const checkoutButton = document.getElementById("checkout");
+
+    employeeElement.textContent = employeeName;
+
+    if (!token) {
+      message.textContent =
+        "No employee token found. Please open your personal NFC link.";
+    } else if (!window.supabase) {
+      message.textContent =
+        "Could not load Supabase. Check your internet connection.";
+    } else {
+      const db = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_KEY
+      );
+
+      checkinButton.disabled = false;
+      checkoutButton.disabled = false;
+
+      message.textContent = "Ready. Choose an action.";
+
+      async function recordAttendance(action) {
+        checkinButton.disabled = true;
+        checkoutButton.disabled = true;
+
+        message.textContent = "Saving attendance...";
+
+        try {
+          const { data, error } = await db.rpc(
+            "record_attendance",
+            {
+              p_token: token,
+              p_action: action
+            }
+          );
+
+          if (error) throw error;
+
+          if (!data || data.success !== true) {
+            throw new Error("Attendance was not confirmed.");
+          }
+
+          const time = new Date(data.recorded_at)
+            .toLocaleString("ru-RU", {
+              timeZone: "Asia/Yerevan"
+            });
+
+          message.textContent =
+            "Successfully saved!\n" +
+            data.employee + " — " +
+            data.action + "\n" + time;
+
+        } catch (error) {
+          console.error(error);
+
+          message.textContent =
+            "Could not save attendance. " +
+            "Please try again.";
+        } finally {
+          checkinButton.disabled = false;
+          checkoutButton.disabled = false;
+        }
+      }
+
+      checkinButton.addEventListener("click", () => {
+        recordAttendance("Check-in");
+      });
+
+      checkoutButton.addEventListener("click", () => {
+        recordAttendance("Check-out");
+      });
     }
   </script>
+
 </body>
 </html>
