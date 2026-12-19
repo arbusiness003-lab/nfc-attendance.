@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFC Attendance — Admin</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 25px;
+  font-family: Arial, sans-serif;
+  background: #f2f4f8;
+  color: #172033;
+}
+
+.container {
+  max-width: 950px;
+  margin: 40px auto;
+}
+
+.card {
+  background: white;
+  padding: 25px;
+  border-radius: 18px;
+  box-shadow: 0 5px 25px #0000000c;
+  margin-bottom: 20px;
+}
+
+h1 { font-size: 26px; }
+
+input {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  margin: 12px 0;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  font-size: 16px;
+}
+
+button {
+  padding: 13px 19px;
+  border: 0;
+  border-radius: 9px;
+  background: #2459c4;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 5px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 550px;
+}
+
+th, td {
+  padding: 13px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+}
+
+th { background: #f7f8fa; }
+
+.table-wrap { overflow-x: auto; }
+
+.hidden { display: none; }
+
+#message { color: #657087; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <section class="card" id="login">
+    <h1>Admin Login</h1>
+    <p>Вход для руководителя</p>
+
+    <input id="email" type="email"
+      placeholder="Email" autocomplete="username">
+
+    <input id="password" type="password"
+      placeholder="Password" autocomplete="current-password">
+
+    <button id="loginButton">Войти</button>
+    <p id="message"></p>
+  </section>
+
+  <section class="card hidden" id="dashboard">
+    <h1>NFC Attendance</h1>
+    <p>Панель руководителя</p>
+
+    <button id="refreshButton">Обновить записи</button>
+    <button id="logoutButton">Выйти</button>
+
+    <p id="status">Загрузка...</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Сотрудник</th>
+            <th>Действие</th>
+            <th>Дата и время</th>
+          </tr>
+        </thead>
+        <tbody id="records"></tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const SUPABASE_URL =
+  "https://iwcrncsxravypdujrpld.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_vydOSWcGoWRXfQZhz95unw_E3G3FTj";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const login = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+const message = document.getElementById("message");
+const status = document.getElementById("status");
+const records = document.getElementById("records");
+
+function showDashboard() {
+  login.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+  loadRecords();
+}
+
+document.getElementById("loginButton").onclick =
+async function() {
+  message.textContent = "Проверяем данные...";
+
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  const { error } = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    message.textContent = "Ошибка входа: " + error.message;
+    return;
+  }
+
+  showDashboard();
+};
+
+async function loadRecords() {
+  status.textContent = "Загружаем записи...";
+  records.replaceChildren();
+
+  const { data, error } = await db
+    .from("attendance_logs")
+    .select(`
+      id,
+      action,
+      recorded_at,
+      nfc_employees(employee_name)
+    `)
+    .order("recorded_at", { ascending: false });
+
+  if (error) {
+    status.textContent = "Ошибка загрузки: " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    status.textContent = "Пока нет записей.";
+    return;
+  }
+
+  data.forEach(record => {
+    const employee = Array.isArray(record.nfc_employees)
+      ? record.nfc_employees[0]
+      : record.nfc_employees;
+
+    const row = document.createElement("tr");
+
+    [
+      employee?.employee_name || "Unknown",
+      record.action,
+      new Date(record.recorded_at).toLocaleString(
+        "ru-RU",
+        { timeZone: "Asia/Yerevan" }
+      )
+    ].forEach(value => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    });
+
+    records.appendChild(row);
+  });
+
+  status.textContent = "Всего записей: " + data.length;
+}
+
+document.getElementById("refreshButton").onclick =
+  loadRecords;
+
+document.getElementById("logoutButton").onclick =
+async function() {
+  await db.auth.signOut();
+  dashboard.classList.add("hidden");
+  login.classList.remove("hidden");
+  records.replaceChildren();
+  status.textContent = "";
+};
+
+async function checkSession() {
+  const { data } = await db.auth.getSession();
+
+  if (data.session) {
+    showDashboard();
+  }
+}
+
+checkSession();
+</script>
+</body>
+</html>
