@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NFC Attendance</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f5f8;
+      color: #172033;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: white;
+      padding: 28px;
+      border-radius: 20px;
+      width: 85%;
+      max-width: 360px;
+      text-align: center;
+      box-shadow: 0 8px 30px #0001;
+    }
+    h1 { font-size: 25px; }
+    p { color: #657087; }
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+      color: white;
+    }
+    .in { background: #16794b; }
+    .out { background: #2459c4; }
+    #message { margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>NFC Attendance</h1>
+    <p>Employee check-in system</p>
+    <p id="employee">Employee</p>
+    <button class="in" onclick="choose('Check-in')">Check-in</button>
+    <button class="out" onclick="choose('Check-out')">Check-out</button>
+    <p id="message">Choose an action</p>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const employee = params.get('employee') || 'Test Employee';
+    document.getElementById('employee').textContent = employee;
+
+    function choose(action) {
+      document.getElementById('message').textContent =
+        action + ' selected. Database connection is not configured yet.';
+    }
+  </script>
+</body>
+</html>
